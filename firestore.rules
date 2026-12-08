@@ -1,0 +1,119 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.admin == true ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidEmailString(val) {
+      return val is string
+        && val.size() >= 5
+        && val.size() <= 254
+        && val.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$');
+    }
+
+    // Owner allowlist records (managed via Firebase Console or Admin SDK only)
+    match /admins/{uid} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // Private wishlist registrations — never publicly readable or enumerable
+    match /wishlist/{emailHash} {
+      allow read: if isAdmin();
+      allow create: if emailHash.matches('^[a-f0-9]{64}$')
+        && !exists(/databases/$(database)/documents/wishlist/$(emailHash))
+        && request.resource.data.keys().hasOnly([
+          'email',
+          'normalizedEmail',
+          'createdAt',
+          'source',
+          'status'
+        ])
+        && request.resource.data.email is string
+        && request.resource.data.email.size() >= 5
+        && request.resource.data.email.size() <= 254
+        && isValidEmailString(request.resource.data.normalizedEmail)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.source is string
+        && request.resource.data.source.size() <= 64
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if isAdmin();
+    }
+
+    // Anonymous community feedback — write-only for visitors, readable only by owner
+    match /feedback/{feedbackId} {
+      allow read: if isAdmin();
+      allow create: if feedbackId.matches('^[a-zA-Z0-9-]{8,128}$')
+        && request.resource.data.keys().hasOnly([
+          'category',
+          'message',
+          'screenshotPath',
+          'screenshotUrl',
+          'hasContactEmail',
+          'createdAt',
+          'source',
+          'status'
+        ])
+        && request.resource.data.category in [
+          'Feature suggestion',
+          'Bug report',
+          'UI / UX improvement',
+          "Something I'd love to see",
+          'General feedback'
+        ]
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 8
+        && request.resource.data.message.size() <= 3000
+        && (
+          request.resource.data.screenshotPath == null ||
+          (
+            request.resource.data.screenshotPath is string &&
+            request.resource.data.screenshotPath.matches('^feedback-screenshots/[a-zA-Z0-9-]{8,128}/[^/]{1,80}$')
+          )
+        )
+        && request.resource.data.screenshotUrl == null
+        && request.resource.data.hasContactEmail is bool
+        && request.resource.data.status == 'new'
+        && request.resource.data.source is string
+        && request.resource.data.source.size() <= 64
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['new', 'reviewed', 'planned'];
+      allow delete: if isAdmin();
+    }
+
+    // Optional contact email stored separately from anonymous feedback documents
+    match /feedback_contacts/{feedbackId} {
+      allow read: if isAdmin();
+      allow create: if feedbackId.matches('^[a-zA-Z0-9-]{8,128}$')
+        && request.resource.data.keys().hasOnly([
+          'feedbackId',
+          'optionalEmail',
+          'createdAt'
+        ])
+        && request.resource.data.feedbackId == feedbackId
+        && isValidEmailString(request.resource.data.optionalEmail)
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if isAdmin();
+    }
+
+    // Internal rate limit records written exclusively by Cloud Functions Admin SDK
+    match /_rateLimits/{docId} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,29 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAdmin() {
+      return request.auth != null && (
+        request.auth.token.admin == true ||
+        firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Feedback screenshots: visitors may upload valid images only; reading requires admin auth
+    match /feedback-screenshots/{submissionId}/{fileName} {
+      allow read: if isAdmin();
+      allow create: if submissionId.matches('^[a-zA-Z0-9-]{8,128}$')
+        && fileName.size() >= 1
+        && fileName.size() <= 80
+        && request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(png|jpeg|webp)');
+      allow update, delete: if isAdmin();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

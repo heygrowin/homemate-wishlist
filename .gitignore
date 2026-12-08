@@ -1,0 +1,25 @@
+# Node & Build
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Firebase
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+pubsub-debug.log
+storage-debug.log
+functions/lib/
+functions/node_modules/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
