@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Navbar } from './components/Navbar';
@@ -86,15 +87,18 @@ export function App() {
 
   if (isAdminRoute) {
     return (
-      <Suspense
-        fallback={
-          <div className="flex min-h-screen items-center justify-center bg-[#161b1a] text-sm text-[#9ba39e]">
-            Loading Owner Portal…
-          </div>
-        }
-      >
-        <AdminPortal onBackToSite={backToSite} />
-      </Suspense>
+      <>
+        <Suspense
+          fallback={
+            <div className="flex min-h-screen items-center justify-center bg-[#161b1a] text-sm text-[#9ba39e]">
+              Loading Owner Portal…
+            </div>
+          }
+        >
+          <AdminPortal onBackToSite={backToSite} />
+        </Suspense>
+        <Analytics />
+      </>
     );
   }
 
@@ -121,6 +125,7 @@ export function App() {
       </main>
 
       <Footer onOpenAdmin={openAdmin} />
+      <Analytics />
     </div>
   );
 }

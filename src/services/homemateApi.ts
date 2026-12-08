@@ -391,3 +391,15 @@ export async function updateFeedbackStatus(
   const { doc, updateDoc } = await import('firebase/firestore');
   await updateDoc(doc(services.db, 'feedback', feedbackId), { status });
 }
+
+export async function updateWishlistStatus(
+  wishlistId: string,
+  status: 'pending' | 'invited'
+): Promise<void> {
+  const services = await getFirebaseServicesAsync();
+  if (!services || !services.auth.currentUser) {
+    throw new Error('Authentication required.');
+  }
+  const { doc, updateDoc } = await import('firebase/firestore');
+  await updateDoc(doc(services.db, 'wishlist', wishlistId), { status });
+}
